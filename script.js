@@ -9,18 +9,38 @@ async function showStarredRepositories() {
     }
 
     const events = await response.json();
-    for (const event of events) {
-      const item = document.createElement("li");
-      const repository = document.createElement("a");
-      repository.href = `https://github.com/${encodeURIComponent(event.name).replace("%2F", "/")}`;
-      repository.textContent = event.name;
-
-      item.append(repository, ` — starred ${event.starred}`);
-      list.append(item);
+    if (
+      !Array.isArray(events) ||
+      !events.every(
+        (event) =>
+          event &&
+          typeof event.name === "string" &&
+          /^[^/]+\/[^/]+$/.test(event.name) &&
+          typeof event.starred === "string" &&
+          event.starred.trim() !== ""
+      )
+    ) {
+      throw new Error("Invalid starred repository data");
     }
 
-    status.textContent = events.length ? "" : "No starred repositories yet.";
+    const items = document.createDocumentFragment();
+    for (const event of events) {
+      const item = document.createElement("li");
+      const [owner, repositoryName] = event.name.split("/");
+      const link = document.createElement("a");
+      link.href = `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repositoryName)}`;
+      link.textContent = event.name;
+
+      item.append(link, ` — starred ${event.starred}`);
+      items.append(item);
+    }
+
+    list.replaceChildren(items);
+    status.textContent = events.length
+      ? `${events.length} starred ${events.length === 1 ? "repository" : "repositories"} loaded.`
+      : "No starred repositories yet.";
   } catch (error) {
+    list.replaceChildren();
     status.textContent = "Could not load starred repositories. Please try again later.";
     console.error("Unable to load events.json:", error);
   }
